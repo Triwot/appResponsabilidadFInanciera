@@ -199,3 +199,31 @@ ON CONFLICT (id) DO NOTHING;
 -- ============================================================================
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+
+-- ============================================================================
+-- 6. TRANSFERENCIAS / CAMBIOS ENTRE CUENTAS (no cuentan como gasto ni ingreso)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.transfers (
+  id UUID PRIMARY KEY,
+  from_account_id UUID NOT NULL REFERENCES public.accounts(id),
+  to_account_id UUID NOT NULL REFERENCES public.accounts(id),
+  amount DOUBLE PRECISION NOT NULL CHECK (amount > 0),
+  note TEXT NULL,
+  date TIMESTAMPTZ NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'synced' CHECK (sync_status IN ('pending', 'synced', 'deleted')),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT transfers_different_accounts CHECK (from_account_id <> to_account_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_transfers_date ON public.transfers(date DESC);
+CREATE INDEX IF NOT EXISTS idx_transfers_from_account ON public.transfers(from_account_id);
+CREATE INDEX IF NOT EXISTS idx_transfers_to_account ON public.transfers(to_account_id);
+CREATE INDEX IF NOT EXISTS idx_transfers_updated_at ON public.transfers(updated_at);
+
+ALTER TABLE public.transfers ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "allow_all_transfers" ON public.transfers;
+CREATE POLICY "allow_all_transfers" ON public.transfers
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.transfers TO anon, authenticated;

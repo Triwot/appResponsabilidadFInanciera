@@ -162,6 +162,31 @@ class FinanceController {
     await _notifyMutationAndSync(_ref);
   }
 
+  Future<Transfer> addTransfer({
+    required String fromAccountId,
+    required String toAccountId,
+    required double amount,
+    String? note,
+    DateTime? date,
+  }) async {
+    final created = await _ref
+        .read(financeRepositoryProvider)
+        .createTransfer(
+          fromAccountId: fromAccountId,
+          toAccountId: toAccountId,
+          amount: amount,
+          note: note,
+          date: date,
+        );
+    await _notifyMutationAndSync(_ref);
+    return created;
+  }
+
+  Future<void> deleteTransfer(String transferId) async {
+    await _ref.read(financeRepositoryProvider).softDeleteTransfer(transferId);
+    await _notifyMutationAndSync(_ref);
+  }
+
   Future<Subcategory> addSubcategory({
     required String categoryId,
     required String name,

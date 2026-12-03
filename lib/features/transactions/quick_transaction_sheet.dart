@@ -5,6 +5,9 @@ import '../../core/utils/formatters.dart';
 import '../../data/local/seed_data.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/finance_providers.dart';
+import 'transfer_sheet.dart';
+
+enum _QuickEntryMode { expense, income, transfer }
 
 /// Abre el modal de Registro Rápido (< 5 segundos).
 Future<void> showQuickTransactionSheet(BuildContext context) {
@@ -29,13 +32,17 @@ class _QuickTransactionSheetState extends ConsumerState<QuickTransactionSheet> {
   final _amountCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
 
-  TransactionType _type = TransactionType.expense;
+  _QuickEntryMode _mode = _QuickEntryMode.expense;
   String? _selectedAccountId;
   String? _selectedCategoryId;
   String? _selectedSubcategoryId;
   DateTime _selectedDate = DateTime.now();
   bool _saving = false;
   String? _validationError;
+
+  TransactionType get _type => _mode == _QuickEntryMode.income
+      ? TransactionType.income
+      : TransactionType.expense;
 
   @override
   void dispose() {
@@ -102,24 +109,29 @@ class _QuickTransactionSheetState extends ConsumerState<QuickTransactionSheet> {
             ),
             const SizedBox(height: 12),
 
-            // 1. Selector Gasto / Ingreso
-            SegmentedButton<TransactionType>(
+            // 1. Selector Gasto / Ingreso / Cambio
+            SegmentedButton<_QuickEntryMode>(
               segments: const [
                 ButtonSegment(
-                  value: TransactionType.expense,
+                  value: _QuickEntryMode.expense,
                   icon: Icon(Icons.arrow_upward_rounded),
                   label: Text('Gasto'),
                 ),
                 ButtonSegment(
-                  value: TransactionType.income,
+                  value: _QuickEntryMode.income,
                   icon: Icon(Icons.arrow_downward_rounded),
                   label: Text('Ingreso'),
                 ),
+                ButtonSegment(
+                  value: _QuickEntryMode.transfer,
+                  icon: Icon(Icons.swap_horiz),
+                  label: Text('Cambio'),
+                ),
               ],
-              selected: {_type},
+              selected: {_mode},
               onSelectionChanged: (selection) {
                 setState(() {
-                  _type = selection.first;
+                  _mode = selection.first;
                   _selectedCategoryId = null;
                   _selectedSubcategoryId = null;
                   _validationError = null;
@@ -128,7 +140,10 @@ class _QuickTransactionSheetState extends ConsumerState<QuickTransactionSheet> {
             ),
             const SizedBox(height: 12),
 
-            // 2. Selector de Cuenta
+            if (_mode == _QuickEntryMode.transfer)
+              TransferForm(date: _selectedDate)
+            else ...[
+              // 2. Selector de Cuenta
             if (accounts.isNotEmpty) ...[
               Wrap(
                 spacing: 8,
@@ -341,6 +356,7 @@ class _QuickTransactionSheetState extends ConsumerState<QuickTransactionSheet> {
                 minimumSize: const Size.fromHeight(48),
               ),
             ),
+            ],
           ],
         ),
       ),

@@ -1,7 +1,7 @@
 /// Constantes globales de base de datos, moneda y preferencias locales.
 abstract final class DbConstants {
   static const String databaseName = 'responsabilidad_financiera.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   static const String currencySymbol = 'Bs.';
   static const String defaultLocale = 'es_BO';
@@ -13,6 +13,7 @@ abstract final class DbConstants {
   static const String tableTransactions = 'transactions';
   static const String tableLoans = 'loans';
   static const String tableLoanPayments = 'loan_payments';
+  static const String tableTransfers = 'transfers';
 
   /// Orden estricto de sincronización respetando dependencias de llaves foráneas.
   static const List<String> syncTableOrder = [
@@ -22,6 +23,7 @@ abstract final class DbConstants {
     tableTransactions,
     tableLoans,
     tableLoanPayments,
+    tableTransfers,
   ];
 
   // Columnas comunes de sincronización

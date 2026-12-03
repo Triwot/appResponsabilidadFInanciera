@@ -57,6 +57,19 @@ class TransactionWithDetails {
   final String? subcategoryName;
 }
 
+/// Transferencia enriquecida con los nombres de cuenta origen y destino.
+class TransferWithDetails {
+  const TransferWithDetails({
+    required this.transfer,
+    required this.fromAccountName,
+    required this.toAccountName,
+  });
+
+  final Transfer transfer;
+  final String fromAccountName;
+  final String toAccountName;
+}
+
 /// Snapshot consolidado para renderizar el Dashboard al instante desde SQLite.
 class DashboardSnapshot {
   const DashboardSnapshot({
@@ -65,6 +78,7 @@ class DashboardSnapshot {
     required this.expenses,
     required this.loanSummary,
     required this.recentTransactions,
+    this.recentTransfers = const [],
   });
 
   final List<AccountBalance> accountBalances;
@@ -72,6 +86,7 @@ class DashboardSnapshot {
   final ExpensePeriodTotals expenses;
   final LoanSummary loanSummary;
   final List<TransactionWithDetails> recentTransactions;
+  final List<TransferWithDetails> recentTransfers;
 }
 
 /// Repositorio principal para cuentas, categorías, subcategorías y movimientos.
@@ -122,6 +137,18 @@ class FinanceRepository {
               FROM ${DbConstants.tableLoanPayments} lp
               WHERE lp.account_id = a.id
                 AND lp.sync_status != '${DbConstants.syncDeleted}'
+            ), 0)
+          - COALESCE((
+              SELECT SUM(tr.amount)
+              FROM ${DbConstants.tableTransfers} tr
+              WHERE tr.from_account_id = a.id
+                AND tr.sync_status != '${DbConstants.syncDeleted}'
+            ), 0)
+          + COALESCE((
+              SELECT SUM(tr.amount)
+              FROM ${DbConstants.tableTransfers} tr
+              WHERE tr.to_account_id = a.id
+                AND tr.sync_status != '${DbConstants.syncDeleted}'
             ), 0)
         ) AS current_balance
       FROM ${DbConstants.tableAccounts} a
@@ -283,6 +310,7 @@ class FinanceRepository {
       getExpensePeriodTotals(now: now),
       getLoanSummary(),
       getRecentTransactions(limit: recentLimit),
+      getRecentTransfers(limit: recentLimit),
     ]);
 
     final balances = results[0] as List<AccountBalance>;
@@ -297,6 +325,83 @@ class FinanceRepository {
       expenses: results[1] as ExpensePeriodTotals,
       loanSummary: results[2] as LoanSummary,
       recentTransactions: results[3] as List<TransactionWithDetails>,
+      recentTransfers: results[4] as List<TransferWithDetails>,
+    );
+  }
+
+  /// Obtiene las transferencias recientes con nombres de cuenta origen/destino.
+  Future<List<TransferWithDetails>> getRecentTransfers({int limit = 20}) async {
+    final db = await _appDb.database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        tr.*,
+        fa.name AS from_account_name,
+        ta.name AS to_account_name
+      FROM ${DbConstants.tableTransfers} tr
+      INNER JOIN ${DbConstants.tableAccounts} fa ON fa.id = tr.from_account_id
+      INNER JOIN ${DbConstants.tableAccounts} ta ON ta.id = tr.to_account_id
+      WHERE tr.sync_status != '${DbConstants.syncDeleted}'
+      ORDER BY tr.date DESC, tr.updated_at DESC
+      LIMIT ?
+    ''',
+      [limit],
+    );
+
+    return rows
+        .map(
+          (row) => TransferWithDetails(
+            transfer: Transfer.fromMap(row),
+            fromAccountName: row['from_account_name'] as String,
+            toAccountName: row['to_account_name'] as String,
+          ),
+        )
+        .toList();
+  }
+
+  /// Registra una transferencia / cambio entre cuentas propias (`pending` para sync).
+  /// No afecta gastos, ingresos, reportes ni presupuesto.
+  Future<Transfer> createTransfer({
+    required String fromAccountId,
+    required String toAccountId,
+    required double amount,
+    String? note,
+    DateTime? date,
+  }) async {
+    if (fromAccountId == toAccountId) {
+      throw ArgumentError('La cuenta de origen y destino deben ser distintas.');
+    }
+    if (amount <= 0) {
+      throw ArgumentError('El monto de la transferencia debe ser mayor a cero.');
+    }
+
+    final db = await _appDb.database;
+    final trimmedNote = note?.trim();
+    final transfer = Transfer(
+      id: _uuid.v4(),
+      fromAccountId: fromAccountId,
+      toAccountId: toAccountId,
+      amount: amount,
+      note: (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
+      date: (date ?? DateTime.now()).toUtc(),
+      syncStatus: SyncStatus.pending,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    await db.insert(DbConstants.tableTransfers, transfer.toMap());
+    return transfer;
+  }
+
+  /// Marca una transferencia como eliminada (`sync_status = 'deleted'`).
+  Future<void> softDeleteTransfer(String transferId) async {
+    final db = await _appDb.database;
+    await db.update(
+      DbConstants.tableTransfers,
+      {
+        DbConstants.colSyncStatus: DbConstants.syncDeleted,
+        DbConstants.colUpdatedAt: AppFormatters.toUtcIso(DateTime.now()),
+      },
+      where: '${DbConstants.colId} = ?',
+      whereArgs: [transferId],
     );
   }
 

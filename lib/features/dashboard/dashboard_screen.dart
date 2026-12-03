@@ -6,6 +6,7 @@ import '../../../core/widgets/app_logo.dart';
 import '../../../data/models/models.dart';
 import '../../../data/repositories/finance_providers.dart';
 import '../../../data/repositories/finance_repository.dart';
+import '../transactions/transfer_sheet.dart';
 import 'widgets/budget_progress_card.dart';
 import 'widgets/sync_status_badge.dart';
 
@@ -72,39 +73,55 @@ class DashboardScreen extends ConsumerWidget {
                 onTap: onNavigateToLoans,
               ),
               const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Últimos movimientos',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (snapshot.recentTransactions.isNotEmpty)
-                    Text(
-                      '${snapshot.recentTransactions.length} recientes',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
+              _RecentMovementsSection(
+                snapshot: snapshot,
+                onDeleteTransaction: (item) =>
+                    _confirmAndDelete(context, ref, item),
+                onDeleteTransfer: (item) =>
+                    _confirmAndDeleteTransfer(context, ref, item),
               ),
-              const SizedBox(height: 8),
-              if (snapshot.recentTransactions.isEmpty)
-                const _EmptyTransactionsCard()
-              else
-                ...snapshot.recentTransactions.map(
-                  (item) => _RecentTransactionTile(
-                    item: item,
-                    onDelete: () => _confirmAndDelete(context, ref, item),
-                  ),
-                ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _confirmAndDeleteTransfer(
+    BuildContext context,
+    WidgetRef ref,
+    TransferWithDetails item,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar cambio'),
+        content: Text(
+          '¿Eliminar el cambio "${item.fromAccountName} → ${item.toAccountName}" por ${AppFormatters.formatCurrency(item.transfer.amount)}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref
+          .read(financeControllerProvider)
+          .deleteTransfer(item.transfer.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Cambio eliminado')));
+      }
+    }
   }
 
   Future<void> _confirmAndDelete(
@@ -167,11 +184,50 @@ class _TotalBalanceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Saldo disponible total',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: colorScheme.onPrimary.withValues(alpha: 0.9),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Saldo disponible total',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: colorScheme.onPrimary.withValues(alpha: 0.9),
+                  ),
+                ),
+              ),
+              Material(
+                color: colorScheme.surface.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => showTransferSheet(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.swap_horiz,
+                          size: 16,
+                          color: colorScheme.primary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Cambiar',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
@@ -524,6 +580,159 @@ class _RecentTransactionTile extends StatelessWidget {
               ),
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 color: amountColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, size: 18),
+              tooltip: 'Eliminar',
+              onPressed: onDelete,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+sealed class _MovementEntry {
+  const _MovementEntry(this.date);
+  final DateTime date;
+}
+
+class _TxEntry extends _MovementEntry {
+  _TxEntry(this.item) : super(item.transaction.date);
+  final TransactionWithDetails item;
+}
+
+class _TransferEntry extends _MovementEntry {
+  _TransferEntry(this.item) : super(item.transfer.date);
+  final TransferWithDetails item;
+}
+
+class _RecentMovementsSection extends StatelessWidget {
+  const _RecentMovementsSection({
+    required this.snapshot,
+    required this.onDeleteTransaction,
+    required this.onDeleteTransfer,
+  });
+
+  final DashboardSnapshot snapshot;
+  final ValueChanged<TransactionWithDetails> onDeleteTransaction;
+  final ValueChanged<TransferWithDetails> onDeleteTransfer;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = <_MovementEntry>[
+      ...snapshot.recentTransactions.map(_TxEntry.new),
+      ...snapshot.recentTransfers.map(_TransferEntry.new),
+    ]..sort((a, b) => b.date.compareTo(a.date));
+
+    final visible = entries.take(20).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Últimos movimientos',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            if (visible.isNotEmpty)
+              Text(
+                '${visible.length} recientes',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (visible.isEmpty)
+          const _EmptyTransactionsCard()
+        else
+          ...visible.map(
+            (entry) => switch (entry) {
+              _TxEntry(:final item) => _RecentTransactionTile(
+                item: item,
+                onDelete: () => onDeleteTransaction(item),
+              ),
+              _TransferEntry(:final item) => _RecentTransferTile(
+                item: item,
+                onDelete: () => onDeleteTransfer(item),
+              ),
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _RecentTransferTile extends StatelessWidget {
+  const _RecentTransferTile({required this.item, required this.onDelete});
+
+  final TransferWithDetails item;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final transfer = item.transfer;
+    const transferColor = Color(0xFF2563EB);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        leading: CircleAvatar(
+          backgroundColor: transferColor.withValues(alpha: 0.14),
+          child: const Icon(Icons.swap_horiz, color: transferColor),
+        ),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                '${item.fromAccountName} → ${item.toAccountName}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: transferColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Cambio',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: transferColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Text(
+          [
+            AppFormatters.formatRelativeDate(transfer.date),
+            if (transfer.note != null && transfer.note!.isNotEmpty)
+              transfer.note!,
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              AppFormatters.formatCurrency(transfer.amount),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: transferColor,
                 fontWeight: FontWeight.bold,
               ),
             ),

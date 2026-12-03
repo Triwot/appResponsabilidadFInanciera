@@ -338,6 +338,9 @@ class SyncService {
       DbConstants.tableLoanPayments => LoanPayment.fromMap(
         sqliteRow,
       ).toMap(forSupabase: true),
+      DbConstants.tableTransfers => Transfer.fromMap(
+        sqliteRow,
+      ).toMap(forSupabase: true),
       _ => Map<String, dynamic>.from(sqliteRow),
     };
   }

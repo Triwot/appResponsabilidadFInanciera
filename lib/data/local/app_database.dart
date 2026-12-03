@@ -1,18 +1,24 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../../core/config/env_config.dart';
 import '../../core/constants/db_constants.dart';
 import '../models/models.dart';
 import 'seed_data.dart';
 
 /// Proveedor central de SQLite (`sqflite`) para operación Offline-First.
 class AppDatabase {
-  AppDatabase({this._databaseFactory, this._customPath});
+  AppDatabase({
+    this._databaseFactory,
+    this._customPath,
+    this._seedLocalDefaults,
+  });
 
   static final AppDatabase instance = AppDatabase();
 
   final DatabaseFactory? _databaseFactory;
   final String? _customPath;
+  final bool? _seedLocalDefaults;
 
   Database? _database;
   Future<Database>? _openingDatabase;
@@ -191,7 +197,12 @@ class AppDatabase {
 
     await _createTransfersTable(db);
 
-    await SeedData.seed(db);
+    // En modo autenticado con Supabase, los datos iniciales los crea el trigger
+    // handle_new_user en el servidor; solo sembramos localmente en modo Solo Local/tests.
+    final shouldSeed = _seedLocalDefaults ?? !EnvConfig.hasCredentials;
+    if (shouldSeed) {
+      await SeedData.seed(db);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -364,6 +375,16 @@ class AppDatabase {
       orderBy: 'name ASC',
     );
     return rows.map(Subcategory.fromMap).toList();
+  }
+
+  /// Vacía todas las tablas de usuario en orden inverso de llaves foráneas.
+  Future<void> clearAllUserData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final table in DbConstants.syncTableOrder.reversed) {
+        await txn.delete(table);
+      }
+    });
   }
 
   Future<void> close() async {

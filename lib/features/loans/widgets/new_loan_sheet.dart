@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/formatters.dart';
-import '../../../data/local/seed_data.dart';
 import '../../../data/models/models.dart';
 import '../../../data/repositories/finance_providers.dart';
 
@@ -46,14 +45,19 @@ class _NewLoanSheetState extends ConsumerState<NewLoanSheet> {
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
-    _selectedAccountId ??= accounts.any((a) => a.id == SeedData.efectivoAccountId)
-        ? SeedData.efectivoAccountId
-        : (accounts.isNotEmpty ? accounts.first.id : null);
+    if (_selectedAccountId == null && accounts.isNotEmpty) {
+      final efectivo = accounts.where(
+        (a) => a.name.toLowerCase().contains('efectivo'),
+      );
+      _selectedAccountId = efectivo.isNotEmpty
+          ? efectivo.first.id
+          : accounts.first.id;
+    }
 
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomPadding = AppFormatters.sheetBottomPadding(context);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -102,10 +102,16 @@ class SyncService {
     Connectivity? connectivity,
     Future<SharedPreferences> Function()? prefsLoader,
     bool Function()? isRemoteConfigured,
+    String? Function()? currentUserIdProvider,
   }) : _connectivity = connectivity ?? Connectivity(),
        _prefsLoader = prefsLoader ?? SharedPreferences.getInstance,
        _isRemoteConfigured =
-           isRemoteConfigured ?? (() => EnvConfig.isSupabaseReady) {
+           isRemoteConfigured ?? (() => EnvConfig.isSupabaseReady),
+       _currentUserIdProvider =
+           currentUserIdProvider ??
+           (() => EnvConfig.isSupabaseReady
+               ? Supabase.instance.client.auth.currentUser?.id
+               : null) {
     _state = SyncState.initial(isConfigured: _isRemoteConfigured());
   }
 
@@ -114,6 +120,7 @@ class SyncService {
   final Connectivity _connectivity;
   final Future<SharedPreferences> Function() _prefsLoader;
   final bool Function() _isRemoteConfigured;
+  final String? Function() _currentUserIdProvider;
 
   final StreamController<SyncState> _stateController =
       StreamController<SyncState>.broadcast();
@@ -171,7 +178,24 @@ class SyncService {
   /// Dispara sincronización en segundo plano sin bloquear el flujo de la UI.
   void syncInBackground() {
     if (!(_isRemoteConfigured() || _remoteAdapter != null)) return;
+    if (_currentUserIdProvider() == null) return;
     unawaited(syncNow());
+  }
+
+  /// Indica si existen cambios locales pendientes de subir a la nube.
+  Future<bool> hasPendingChanges() async {
+    return (await _database.countPendingChanges()) > 0;
+  }
+
+  /// Reinicia los metadatos de sincronización al cerrar sesión.
+  Future<void> resetSyncMetadata() async {
+    final prefs = await _prefsLoader();
+    await prefs.remove(DbConstants.prefLastSyncAt);
+    _emit(
+      SyncState.initial(
+        isConfigured: _isRemoteConfigured() || _remoteAdapter != null,
+      ).copyWith(isOnline: _state.isOnline),
+    );
   }
 
   /// Actualiza el contador de cambios locales pendientes de subir.
@@ -201,6 +225,19 @@ class SyncService {
       _emit(
         _state.copyWith(
           isConfigured: false,
+          isOnline: online,
+          pendingCount: pendingCount,
+          clearError: true,
+        ),
+      );
+      return false;
+    }
+
+    final userId = _currentUserIdProvider();
+    if (userId == null) {
+      _emit(
+        _state.copyWith(
+          isConfigured: true,
           isOnline: online,
           pendingCount: pendingCount,
           clearError: true,
@@ -252,7 +289,12 @@ class SyncService {
         if (rowsToPush.isEmpty) continue;
 
         final remotePayloads = rowsToPush
-            .map((row) => _toSupabasePayload(table, row))
+            .map(
+              (row) => {
+                ..._toSupabasePayload(table, row),
+                'user_id': userId,
+              },
+            )
             .toList();
         await adapter.upsertRows(table, remotePayloads);
 

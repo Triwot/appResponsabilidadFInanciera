@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/formatters.dart';
-import '../../data/local/seed_data.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/finance_providers.dart';
 import 'transfer_sheet.dart';
@@ -61,10 +60,8 @@ class _QuickTransactionSheetState extends ConsumerState<QuickTransactionSheet> {
     final allCategories = categoriesAsync.value ?? const <Category>[];
     final allSubcategories = subcategoriesAsync.value ?? const <Subcategory>[];
 
-    // Cuenta por defecto: Efectivo (o la primera disponible).
-    _selectedAccountId ??= accounts.any((a) => a.id == SeedData.efectivoAccountId)
-        ? SeedData.efectivoAccountId
-        : (accounts.isNotEmpty ? accounts.first.id : null);
+    // Cuenta por defecto: "Efectivo" (por nombre) o la primera disponible.
+    _selectedAccountId ??= _resolveDefaultAccountId(accounts);
 
     final filteredCategories = allCategories
         .where((c) => c.type == _type)
@@ -81,10 +78,10 @@ class _QuickTransactionSheetState extends ConsumerState<QuickTransactionSheet> {
               .where((s) => s.categoryId == selectedCategory.id)
               .toList();
 
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomPadding = AppFormatters.sheetBottomPadding(context);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -361,6 +358,14 @@ class _QuickTransactionSheetState extends ConsumerState<QuickTransactionSheet> {
         ),
       ),
     );
+  }
+
+  String? _resolveDefaultAccountId(List<Account> accounts) {
+    if (accounts.isEmpty) return null;
+    for (final a in accounts) {
+      if (a.name.toLowerCase().contains('efectivo')) return a.id;
+    }
+    return accounts.first.id;
   }
 
   String _dateChipLabel(DateTime date) {

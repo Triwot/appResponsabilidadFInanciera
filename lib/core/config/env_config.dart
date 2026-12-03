@@ -11,8 +11,14 @@ abstract final class EnvConfig {
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
   );
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
 
   static bool _supabaseInitialized = false;
+
+  /// Indica si existe un Client ID web configurado para Google Sign-In nativo.
+  static bool get hasGoogleClientId => googleWebClientId.trim().isNotEmpty;
 
   /// Indica si existen credenciales válidas configuradas.
   static bool get hasCredentials {

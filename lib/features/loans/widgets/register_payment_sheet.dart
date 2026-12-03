@@ -59,10 +59,10 @@ class _RegisterPaymentSheetState extends ConsumerState<RegisterPaymentSheet> {
       _selectedAccountId = accounts.first.id;
     }
 
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomPadding = AppFormatters.sheetBottomPadding(context);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

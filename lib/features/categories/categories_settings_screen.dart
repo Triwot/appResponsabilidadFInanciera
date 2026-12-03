@@ -8,6 +8,8 @@ import '../../data/repositories/budget_repository.dart';
 import '../../data/repositories/finance_providers.dart';
 import '../../data/repositories/finance_repository.dart';
 import '../../data/sync/sync_service.dart';
+import '../auth/data/auth_service.dart';
+import '../auth/presentation/login_screen.dart';
 import '../dashboard/widgets/budget_progress_card.dart';
 import 'widgets/category_editor_sheet.dart';
 
@@ -346,12 +348,27 @@ class _SettingsTab extends ConsumerWidget {
     final budgetAsync = ref.watch(budgetSettingsProvider);
     final themeMode = ref.watch(themeModeProvider);
     final syncState = ref.watch(syncStateProvider);
+    final authUser = ref.watch(authUserProvider);
 
     final budget = budgetAsync.value ?? const BudgetSettings();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
+        if (authUser != null) ...[
+          Text(
+            'Cuenta',
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          _AccountProfileCard(
+            user: authUser,
+            onSignOut: () => _confirmSignOut(context, ref, syncState),
+          ),
+          const SizedBox(height: 16),
+        ],
         Text(
           'Saldos iniciales de cuentas',
           style: Theme.of(
@@ -576,5 +593,118 @@ class _SettingsTab extends ConsumerWidget {
             initialBalance: parsed,
           );
     }
+  }
+
+  Future<void> _confirmSignOut(
+    BuildContext context,
+    WidgetRef ref,
+    SyncState syncState,
+  ) async {
+    final hasPending = await ref.read(syncServiceProvider).hasPendingChanges();
+    if (!context.mounted) return;
+
+    final offlineWithPending = hasPending && !syncState.isOnline;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cerrar sesión'),
+        content: Text(
+          offlineWithPending
+              ? 'Tienes cambios locales sin subir y estás sin conexión a internet. Si cierras sesión ahora, esos cambios pendientes se perderán.'
+              : '¿Seguro que deseas cerrar sesión? Se sincronizarán tus cambios pendientes y se limpiarán los datos locales de este dispositivo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    await ref.read(authServiceProvider).signOut();
+    if (!context.mounted) return;
+    await Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+}
+
+class _AccountProfileCard extends StatelessWidget {
+  const _AccountProfileCard({required this.user, required this.onSignOut});
+
+  final AuthUserInfo user;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = user.displayName ?? user.email;
+    final initial = label.isNotEmpty ? label[0].toUpperCase() : 'U';
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: colorScheme.primaryContainer,
+              backgroundImage: user.photoUrl != null
+                  ? NetworkImage(user.photoUrl!)
+                  : null,
+              child: user.photoUrl == null
+                  ? Text(
+                      initial,
+                      style: TextStyle(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user.displayName ?? 'Usuario',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (user.email.isNotEmpty)
+                    Text(
+                      user.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            TextButton.icon(
+              onPressed: onSignOut,
+              icon: Icon(Icons.logout, size: 18, color: colorScheme.error),
+              label: Text(
+                'Salir',
+                style: TextStyle(color: colorScheme.error),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

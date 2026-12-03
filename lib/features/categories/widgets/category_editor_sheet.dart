@@ -65,11 +65,11 @@ class _CategoryEditorSheetState extends ConsumerState<CategoryEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final isEditing = widget.existing != null;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomPadding = AppFormatters.sheetBottomPadding(context);
     final activeColor = AppFormatters.colorFromHex(_colorHex);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

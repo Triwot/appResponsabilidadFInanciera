@@ -98,6 +98,7 @@ void main() {
       remoteAdapter: remote,
       connectivity: _FakeConnectivity(results: [ConnectivityResult.wifi]),
       isRemoteConfigured: () => true,
+      currentUserIdProvider: () => 'user-test-123',
     );
 
     final sqlite = await db.database;
@@ -140,7 +141,9 @@ void main() {
 
     expect(ok, isTrue);
     expect(syncService.currentState.pendingCount, 0);
-    expect(remote.tables[DbConstants.tableTransactions]![txId], isNotNull);
+    final pushedTx = remote.tables[DbConstants.tableTransactions]![txId];
+    expect(pushedTx, isNotNull);
+    expect(pushedTx!['user_id'], 'user-test-123');
 
     final localRows = await sqlite.query(
       DbConstants.tableTransactions,
@@ -156,6 +159,33 @@ void main() {
     );
     expect(pulledLoanRows, hasLength(1));
     expect(pulledLoanRows.first['person_name'], 'Carlos');
+
+    await syncService.dispose();
+    await db.close();
+  });
+
+  test('SyncService no sincroniza si currentUser es null y clearAllUserData limpia las 7 tablas', () async {
+    final db = AppDatabase(
+      databaseFactory: databaseFactoryFfi,
+      customPath: inMemoryDatabasePath,
+    );
+    final remote = _FakeRemoteAdapter();
+    final syncService = SyncService(
+      database: db,
+      remoteAdapter: remote,
+      connectivity: _FakeConnectivity(results: [ConnectivityResult.wifi]),
+      isRemoteConfigured: () => true,
+      currentUserIdProvider: () => null,
+    );
+
+    await syncService.initialize();
+    final synced = await syncService.syncNow();
+    expect(synced, isFalse);
+
+    expect(await db.getActiveAccounts(), isNotEmpty);
+    await db.clearAllUserData();
+    expect(await db.getActiveAccounts(), isEmpty);
+    expect(await db.getActiveCategories(), isEmpty);
 
     await syncService.dispose();
     await db.close();

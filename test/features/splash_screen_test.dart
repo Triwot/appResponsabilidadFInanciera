@@ -9,6 +9,7 @@ import 'package:app_responsabilidad_financiera/core/theme/app_theme.dart';
 import 'package:app_responsabilidad_financiera/core/widgets/app_logo.dart';
 import 'package:app_responsabilidad_financiera/data/local/app_database.dart';
 import 'package:app_responsabilidad_financiera/data/sync/sync_service.dart';
+import 'package:app_responsabilidad_financiera/features/auth/presentation/login_screen.dart';
 import 'package:app_responsabilidad_financiera/features/splash/splash_screen.dart';
 
 class _OfflineFakeConnectivity implements Connectivity {
@@ -107,5 +108,24 @@ void main() {
       await testSyncService.dispose();
       await testDb.close();
     });
+  });
+
+  testWidgets('LoginScreen muestra botón de Google y acceso por correo', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: LoginScreen())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppLogo), findsOneWidget);
+    expect(find.text('Continuar con Google'), findsOneWidget);
+    expect(find.text('Usar correo y contraseña'), findsOneWidget);
+    expect(find.text('by Triwot'), findsOneWidget);
+
+    await tester.tap(find.text('Usar correo y contraseña'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Entrar con correo'), findsOneWidget);
   });
 }

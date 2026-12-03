@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../data/sync/sync_service.dart';
 import '../../main.dart';
+import '../auth/data/auth_service.dart';
+import '../auth/presentation/login_screen.dart';
 
 /// Pantalla de bienvenida animada que garantiza base local lista antes de abrir [HomeShell].
 class SplashScreen extends ConsumerStatefulWidget {
@@ -53,10 +55,21 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     ]);
     if (!mounted) return;
 
+    final authService = ref.read(authServiceProvider);
+    final Widget destination;
+    if (!authService.isAuthRequired || authService.hasActiveSession) {
+      if (authService.hasActiveSession) {
+        ref.read(syncServiceProvider).syncInBackground();
+      }
+      destination = const HomeShell();
+    } else {
+      destination = const LoginScreen();
+    }
+
     await Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 360),
-        pageBuilder: (_, _, _) => const HomeShell(),
+        pageBuilder: (_, _, _) => destination,
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
       ),

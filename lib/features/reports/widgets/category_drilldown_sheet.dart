@@ -42,7 +42,12 @@ class CategoryDrilldownSheet extends StatelessWidget {
       builder: (context, scrollController) {
         return ListView(
           controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            AppFormatters.sheetBottomPadding(context),
+          ),
           children: [
             Row(
               children: [

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,12 @@ import '../constants/db_constants.dart';
 
 /// Utilidades compartidas de formato de moneda (Bs.), fechas y estilos de categoría.
 abstract final class AppFormatters {
+  /// Padding inferior seguro para Modal Bottom Sheets en modo Edge-to-Edge
+  /// (barra de navegación de 3 botones + teclado virtual).
+  static double sheetBottomPadding(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return math.max(media.viewInsets.bottom, media.viewPadding.bottom) + 16;
+  }
   static final NumberFormat _amountFormat = NumberFormat('#,##0.00', 'en_US');
   static final DateFormat _dateFormat = DateFormat('dd/MM/yyyy');
   static final DateFormat _timeFormat = DateFormat('HH:mm');

@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/utils/formatters.dart';
-import '../../data/local/seed_data.dart';
 import '../../data/models/models.dart';
 import '../../data/repositories/finance_providers.dart';
 
@@ -18,7 +17,7 @@ Future<void> showTransferSheet(BuildContext context) {
         16,
         0,
         16,
-        16 + MediaQuery.viewInsetsOf(ctx).bottom,
+        AppFormatters.sheetBottomPadding(ctx),
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -70,14 +69,21 @@ class _TransferFormState extends ConsumerState<TransferForm> {
   void _initDefaults(List<Account> accounts) {
     if (_fromAccountId != null && _toAccountId != null) return;
     if (accounts.length < 2) return;
-    final ids = accounts.map((a) => a.id).toSet();
-    // Por defecto: Banco / QR → Efectivo
-    _fromAccountId = ids.contains(SeedData.bancoQrAccountId)
-        ? SeedData.bancoQrAccountId
-        : accounts.first.id;
-    _toAccountId = ids.contains(SeedData.efectivoAccountId) &&
-            _fromAccountId != SeedData.efectivoAccountId
-        ? SeedData.efectivoAccountId
+    // Por defecto: Banco / QR → Efectivo (resuelto dinámicamente por nombre)
+    final banco = accounts.where(
+      (a) =>
+          a.name.toLowerCase().contains('banco') ||
+          a.name.toLowerCase().contains('qr'),
+    );
+    _fromAccountId = banco.isNotEmpty ? banco.first.id : accounts.first.id;
+
+    final efectivo = accounts.where(
+      (a) =>
+          a.id != _fromAccountId &&
+          a.name.toLowerCase().contains('efectivo'),
+    );
+    _toAccountId = efectivo.isNotEmpty
+        ? efectivo.first.id
         : accounts.firstWhere((a) => a.id != _fromAccountId).id;
   }
 

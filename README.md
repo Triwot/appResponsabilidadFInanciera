@@ -5,10 +5,10 @@
     <img alt="Logo Responsabilidad Financiera" src="assets/branding/logo_light.png" width="128" height="128">
   </picture>
 
-  <h1>Mis Finanzas · appResponsabilidadFinanciera</h1>
+  <h1>Mis Finanzas (<code>appResponsabilidadFinanciera</code>)</h1>
 
   <p>
-    Aplicación móvil de finanzas personales <strong>Offline-First</strong> en Bolivianos (<code>Bs.</code>), diseñada para registrar gastos diarios en menos de 5 segundos, controlar préstamos y detectar gastos hormiga, con sincronización híbrida en la nube vía Supabase.
+    Aplicación móvil multiusuario de finanzas personales desarrollada con <strong>Flutter</strong>, bajo una arquitectura <strong>Offline-First</strong> (SQLite local + sincronización en la nube con <strong>Supabase PostgreSQL</strong>). Diseñada para registrar gastos, ingresos, cambios entre cuentas y préstamos de forma instantánea —incluso sin conexión a internet— manteniendo aislamiento estricto de datos por usuario.
   </p>
 
   <p>
@@ -22,203 +22,133 @@
 
 ---
 
-## ¿Qué problema resuelve?
-
-Llevar control del dinero del día a día suele fracasar cuando registrar un gasto pequeño (un pasaje en minibús, un café o recarga de megas) toma demasiados pasos o depende de tener conexión a internet.
-
-**appResponsabilidadFinanciera** resuelve esto combinando:
-- **Velocidad de registro (< 5 segundos):** toda lectura y escritura ocurre primero sobre SQLite local para respuesta instantánea sin internet.
-- **Control en Bolivianos (`Bs.`):** separación clara entre **Efectivo** y **Banco / QR**.
-- **Visibilidad real:** seguimiento de dinero prestado a terceros (*"¿Quién me debe?"*) y detección automática de **gastos hormiga**.
-- **Modo Solo Local o Híbrido:** funciona 100% offline desde el primer minuto y sincroniza automáticamente con Supabase cuando configuras tus credenciales.
-
----
-
 ## Características principales
 
-### 1. Dashboard (`DashboardScreen`)
-- **Saldo total disponible en `Bs.`** con desglose inmediato entre **Efectivo** y **Banco / QR**.
-- **Tarjetas de gasto acumulado:** **Hoy**, **Esta Semana**, **Este Mes** y acceso directo al **Acumulado del Año**.
-- **Barra de presupuesto (diario y mensual):** semáforo visual que cambia entre verde (`< 70%`), amarillo (`70%–90%`) y rojo (`>= 90%`).
-- **Alerta de préstamos activos:** tarjeta *"Me deben: Bs. X (N personas)"* con navegación directa al módulo de préstamos.
-- **Últimos movimientos:** listado con ícono y color de categoría, etiqueta de subcategoría, cuenta, fecha y eliminación lógica.
-- **Indicador discreto de sincronización:** muestra estado (`Solo local`, `En línea`, `N pend.`, `Sin red`) y permite sincronizar manualmente.
-
-### 2. Registro Rápido (`QuickTransactionSheet`)
-- Accesible desde cualquier pestaña mediante el botón flotante **`+`**.
-- Selector superior **Gasto / Ingreso** y selector rápido de cuenta (**Efectivo** / **Banco / QR**).
-- **Flujo jerárquico `Categoría → Subcategoría`:**
-  - *Transporte* → `Minibús`, `Teleférico`, `Taxi`, `Trufi / Moto`
-  - *Comida* → `Almuerzo`, `Desayuno / Cena`, `Compra de producto`
-  - *Entretenimiento* → `Cenas con alguien`, `Fiestas / Salidas`, `Cine / Otros`
-  - *Gastos Hormiga* (`is_ant_expense = true`) → `Coca-Cola / Sodas`, `Megas / Saldo`, `Snacks / Dulces`
-  - *Otros Gastos* → `Servicios`, `Universidad`, `Varios`
-  - *Ingresos* → `Sueldo`, `Beca UMSA`, `Proyectos Web / Ventas`, `Otros Ingresos`
-- Chip **`+ Nueva`** para crear subcategorías al vuelo sin salir del formulario.
-- Campo grande para monto en `Bs.`, nota corta opcional y selector de fecha.
-
-### 3. Módulo de Préstamos ("¿Quién me debe?", `LoansScreen`)
-- Resumen superior con total por cobrar en `Bs.` y cantidad de personas pendientes.
-- Filtros entre **Pendientes** (`pending` y `partial`) y **Pagados** (`paid`).
-- Creación de préstamos con persona, monto, cuenta de origen (descuenta del saldo disponible), motivo opcional, fecha y fecha tentativa de cobro (resaltada en rojo si ya venció).
-- **Abonos parciales o pago total (`RegisterPaymentSheet`):** transacción atómica en SQLite que elige la cuenta receptora (`Efectivo` / `Banco / QR`), suma automáticamente al saldo disponible, actualiza el estado (`pending` → `partial` → `paid`) y guarda el historial desplegable de abonos.
-
-### 4. Reportes y Analítica (`ReportsScreen`)
-- Selector de período (**Día**, **Semana**, **Mes**, **Año**) con navegación `<` y `>` entre fechas.
-- Resumen de **Ingresos**, **Gastos** y **Balance Neto** (ahorro o déficit) en `Bs.`.
-- **Gráfico circular interactivo (`PieChart` de `fl_chart`)** y ranking porcentual por categoría.
-- **Drill-down por categoría (`CategoryDrilldownSheet`):** al tocar cualquier categoría se abre el desglose exacto por subcategorías y las transacciones del período.
-- **Detector de Gastos Hormiga:** tarjeta dedicada que suma los gastos marcados con `is_ant_expense = true` (a nivel de categoría o subcategoría) y muestra su porcentaje sobre el gasto total del período.
-
-### 5. Gestión, Ajustes y Branding (`CategoriesSettingsScreen` & `SplashScreen`)
-- **CRUD de Categorías y Subcategorías:** crear, editar (nombre, ícono, color, marca de gasto hormiga) y eliminar lógicamente (`sync_status = 'deleted'`).
-- **Saldos iniciales:** edición del saldo inicial de `Efectivo` y `Banco / QR`.
-- **Presupuestos y Apariencia:** límites diario/mensual en `Bs.` y selector de tema (**Sistema**, **Claro**, **Oscuro**).
-- **Identidad visual:** `SplashScreen` animada con logo adaptativo (`AppLogo`) y firma **`by Triwot`**, ícono adaptativo Android y logo compacto en el `AppBar`.
+* **Autenticación y Multiusuario:** Inicio de sesión nativo con **Google (OAuth 2.0 / OIDC)** y registro/acceso con correo y contraseña mediante Supabase Auth.
+* **Arquitectura Offline-First:** Todas las lecturas y escrituras se ejecutan primero en **SQLite** para respuesta inmediata; `SyncService` sincroniza los cambios en segundo plano al recuperar conexión.
+* **Gestión de Cuentas y Cambios (`Efectivo ⇄ Banco / QR`):** Control de saldos en tiempo real con soporte para transferencias entre cuentas que actualizan ambos saldos sin distorsionar reportes ni presupuestos.
+* **Registro Rápido de Movimientos:** Gastos e ingresos con selector de fecha, cuenta, categorías y subcategorías personalizables (incluyendo creación al vuelo).
+* **Control de Préstamos (`¿Quién me debe?`):** Registro de dinero prestado, fechas de cobro, abonos parciales o totales y ajuste automático del saldo de la cuenta de origen/destino.
+* **Reportes y Detector de Gastos Hormiga:** Visualización de distribución de gastos (`fl_chart`), drill-down por subcategorías, seguimiento de presupuesto y detección de pequeños gastos recurrentes.
+* **Cierre de Sesión Seguro:** Sincroniza cambios pendientes (advirtiendo si el dispositivo está offline), limpia las 7 tablas locales de SQLite e invalida la memoria caché de Riverpod para evitar fugas de datos entre cuentas.
 
 ---
 
-## Arquitectura y Modelo Híbrido Offline-First
+## Arquitectura y Seguridad
 
-La aplicación implementa una **Clean Architecture simplificada por features** con SQLite como fuente principal de verdad para la UI:
+1. **Multi-tenancy con Row Level Security (RLS):**
+   Todas las tablas en Supabase comparten esquema e incluyen `user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE` con índices B-Tree dedicados. El acceso al rol `anon` está revocado y cada tabla aplica políticas estrictas:
 
-```text
-[ UI (Flutter + Riverpod) ]
-           │
-           ▼  Lectura/Escritura instantánea
-[ SQLite Local (sqflite) ]  ──(UUID v4, sync_status, updated_at)
-           │
-           ▼  Background / Manual / Reconexión (connectivity_plus)
-[ SyncService (Push FK-order → Pull Incremental LWW) ]
-           │
-           ▼  Si hay credenciales (--dart-define)
-[ Supabase (PostgreSQL + RLS) ]
-```
+   ```sql
+   USING (auth.uid() = user_id)
+   WITH CHECK (auth.uid() = user_id)
+   ```
 
-### Cómo funciona la sincronización (`SyncService`)
-1. **Identificadores en cliente:** cada entidad genera su `UUID v4` en el dispositivo antes de guardarse en SQLite (`AppDatabase`).
-2. **Estados de sincronización (`sync_status`):**
-   - `pending`: registro creado o editado localmente pendiente de subir.
-   - `synced`: registro sincronizado con Supabase.
-   - `deleted`: borrado lógico (tombstone) para propagar eliminaciones entre dispositivos sin romper llaves foráneas históricas.
-3. **Ciclo Push → Pull:** cuando `EnvConfig.isSupabaseReady` es `true` y `connectivity_plus` detecta red, `SyncService` sube primero los cambios locales respetando el orden de llaves foráneas (`accounts` → `categories` → `subcategories` → `transactions` → `loans` → `loan_payments`) y luego descarga registros remotos más recientes aplicando resolución **Last-Write-Wins (LWW)** por `updated_at`.
-4. **Modo Solo Local seguro:** si no se proveen `SUPABASE_URL` y `SUPABASE_ANON_KEY`, `SyncService` opera en modo local sin bloquear ni lanzar errores.
+   La protección se garantiza a nivel de motor PostgreSQL (defensa en profundidad).
 
-### Estructura del proyecto
+2. **Onboarding Atómico en el Servidor (Trigger):**
+   Al crearse un nuevo usuario en `auth.users`, el trigger `handle_new_user()` (`SECURITY DEFINER`, `SET search_path = public`) genera automáticamente sus cuentas iniciales (`Efectivo`, `Banco / QR`), categorías y subcategorías con UUIDs únicos (`gen_random_uuid()`), evitando colisiones de llaves primarias entre usuarios.
 
-```text
-lib/
-├── core/
-│   ├── config/          # EnvConfig (--dart-define y detección Solo Local / Supabase)
-│   ├── constants/       # Nombres de tablas, moneda (Bs.) y claves de preferencias
-│   ├── theme/           # AppTheme (Material 3 Light/Dark) y ThemeModeNotifier
-│   ├── utils/           # AppFormatters (moneda Bs., fechas, íconos y colores)
-│   └── widgets/         # AppLogo adaptativo (logo_light.png / logo_dark.png)
-├── data/
-│   ├── local/           # AppDatabase (SQLite) y SeedData
-│   ├── models/          # Account, Category, Subcategory, TransactionModel, Loan, LoanPayment
-│   ├── repositories/    # FinanceRepository, LoanRepository, ReportsRepository, BudgetRepository y Providers
-│   └── sync/            # SyncService, RemoteSyncAdapter y SyncStateNotifier
-└── features/
-    ├── splash/          # SplashScreen animada ("by Triwot")
-    ├── dashboard/       # DashboardScreen, SyncStatusBadge, BudgetProgressCard
-    ├── transactions/    # QuickTransactionSheet (Registro rápido < 5s)
-    ├── loans/           # LoansScreen, NewLoanSheet, RegisterPaymentSheet
-    ├── reports/         # ReportsScreen, CategoryDrilldownSheet
-    └── categories/      # CategoriesSettingsScreen, CategoryEditorSheet
-
-assets/branding/         # Logos claro/oscuro e íconos adaptativos Android (1024x1024)
-supabase/schema.sql      # Esquema PostgreSQL, índices, RLS, permisos GRANT y seed data
-test/                    # Pruebas unitarias de repositorios/sync y pruebas de widgets
-```
-
-### Tablas de la base de datos
-
-| Tabla | Propósito | Campos principales |
-| :--- | :--- | :--- |
-| `accounts` | Billeteras (`Efectivo`, `Banco / QR`) | `id`, `name`, `initial_balance`, `sync_status`, `updated_at` |
-| `categories` | Categorías de gasto e ingreso | `id`, `name`, `type`, `icon_name`, `color_hex`, `is_ant_expense`, `sync_status`, `updated_at` |
-| `subcategories` | Subcategorías asociadas a una categoría | `id`, `category_id`, `name`, `is_ant_expense`, `sync_status`, `updated_at` |
-| `transactions` | Movimientos de gasto o ingreso | `id`, `type`, `amount`, `category_id`, `subcategory_id`, `account_id`, `note`, `date`, `sync_status`, `updated_at` |
-| `loans` | Préstamos otorgados (*¿Quién me debe?*) | `id`, `person_name`, `total_amount`, `paid_amount`, `reason`, `loan_date`, `due_date`, `status`, `account_id`, `sync_status`, `updated_at` |
-| `loan_payments` | Abonos parciales o totales a préstamos | `id`, `loan_id`, `amount`, `payment_date`, `account_id`, `sync_status`, `updated_at` |
-
-El saldo actual de cada cuenta se calcula dinámicamente en SQLite como:
-`initial_balance + ingresos - gastos - préstamos_otorgados + abonos_recibidos` (excluyendo registros con `sync_status = 'deleted'`).
+3. **Sincronización en Orden Topológico (FK-Safe):**
+   * **Pull / Hidratación (padres → hijos):** `accounts` → `categories` → `subcategories` → `transactions`, `loans` → `loan_payments`, `transfers`.
+   * **Limpieza local al cerrar sesión (hijos → padres):** `loan_payments`, `loans`, `transactions`, `transfers` → `subcategories` → `categories`, `accounts`.
+   * **Soft-Delete:** Los registros eliminados se marcan con `sync_status = 'deleted'` para propagar borrados de forma segura entre dispositivos.
 
 ---
 
-## Tecnologías utilizadas
+## Stack Tecnológico
 
-- **Framework y UI:** Flutter (`material_ui ^1.1.0`, Material 3, temas Claro y Oscuro)
-- **Gestión de estado:** `flutter_riverpod ^3.5.0`
-- **Base de datos local:** `sqflite ^2.4.6` + `path ^1.9.1`
-- **Backend y nube:** `supabase_flutter ^2.18.3`
-- **Gráficos:** `fl_chart ^1.3.2`
-- **Utilidades:** `intl ^0.20.3`, `uuid ^4.6.0`, `connectivity_plus ^7.3.2`, `shared_preferences ^2.5.6`
-- **Pruebas y branding (dev):** `flutter_test`, `sqflite_common_ffi ^2.4.7`, `flutter_launcher_icons ^0.14.4`
+| Capa | Tecnología |
+| :--- | :--- |
+| **Framework móvil** | Flutter (Dart) + Material 3 (Tema Claro/Oscuro, Edge-to-Edge) |
+| **Gestión de estado** | Riverpod (`flutter_riverpod`) |
+| **Base de datos local** | SQLite (`sqflite`) |
+| **Backend & Cloud DB** | Supabase (PostgreSQL + PostgREST) |
+| **Autenticación** | Supabase Auth + `google_sign_in` (v7 nativo) |
+| **Gráficos y utilidades** | `fl_chart`, `intl`, `uuid`, `connectivity_plus`, `shared_preferences` |
 
 ---
 
-## Instalación y configuración paso a paso
+## Modelo de Datos (7 Tablas)
 
-### Requisitos previos
-- **Flutter SDK** (`3.50+` / **Dart `^3.14.0`**)
-- **Android SDK** configurado (para emulador o dispositivo físico Android)
-- Una cuenta gratuita en **Supabase** *(opcional, solo si deseas sincronización en la nube)*
+* `accounts`: Billeteras del usuario (`Efectivo`, `Banco / QR`) y saldo inicial.
+* `categories`: Categorías de gasto/ingreso, ícono, color y bandera `is_ant_expense`.
+* `subcategories`: Subcategorías enlazadas a `categories`.
+* `transactions`: Movimientos de ingresos y gastos.
+* `loans`: Préstamos otorgados, estado (`pending`, `partial`, `paid`) y montos.
+* `loan_payments`: Abonos parciales o totales vinculados a un préstamo.
+* `transfers`: Transferencias/cambios entre cuentas propias (excluidas de reportes de gasto y presupuesto).
 
-### 1. Clonar el repositorio e instalar dependencias
+---
+
+## Instalación y Configuración
+
+### 1. Clonar el repositorio
 
 ```bash
-git clone <URL_DEL_REPOSITORIO>
-cd appResponsabilidadFinanciera
+git clone https://github.com/Triwot/appResponsabilidadFInanciera.git
+cd appResponsabilidadFInanciera
 flutter pub get
 ```
 
----
+### 2. Configurar Supabase
 
-### 2. Ejecutar la aplicación
+1. Crea un proyecto en [Supabase](https://supabase.com/).
+2. Abre el **SQL Editor**, pega y ejecuta el contenido completo de [`supabase/schema.sql`](supabase/schema.sql) (crea las 7 tablas, índices, políticas RLS y el trigger `handle_new_user`).
+3. En **Authentication → Providers**:
+   * Activa **Email** (opcional: desactiva *Confirm email* si deseas acceso inmediato en pruebas sin Deep Links).
+   * Activa **Google**, pega tu **Web Client ID** (y Android Client ID separados por coma) y tu **Client Secret** de Google Cloud.
 
-#### Opción A — Modo Solo Local (sin Supabase)
-No requiere ninguna configuración externa; al iniciar se crea la base SQLite con las cuentas y categorías semilla:
+### 3. Configurar Google Cloud OAuth (Android)
 
-```bash
-flutter run
-```
+1. En [Google Cloud Console](https://console.cloud.google.com/) → **Google Auth Platform**, configura la pantalla de consentimiento como **Externo**.
+2. Obtén la huella SHA-1 de tu entorno local:
 
-#### Opción B — Modo Híbrido con Supabase
-1. Ingresa al **SQL Editor** de tu proyecto en Supabase y ejecuta completo el archivo [`supabase/schema.sql`](supabase/schema.sql) (crea las 6 tablas, índices, políticas RLS, permisos `GRANT` y los mismos UUIDs semilla que SQLite).
-2. Ejecuta o compila la app pasando tus variables de entorno mediante `--dart-define` (reemplazando los valores de ejemplo por los de tu proyecto):
+   ```bash
+   cd android && ./gradlew signingReport && cd ..
+   ```
+
+3. Crea dos clientes OAuth en el mismo proyecto:
+   * **Aplicación Web:** agrega el Callback URL de Supabase (`https://<TU_PROYECTO>.supabase.co/auth/v1/callback`).
+   * **Android:** ingresa el nombre de paquete `com.triwot.app_responsabilidad_financiera` y tu huella SHA-1.
+
+### 4. Variables de entorno (`--dart-define`)
+
+Las credenciales nunca se guardan en el repositorio. Pásalas en tiempo de compilación/ejecución:
 
 ```bash
 flutter run \
-  --dart-define=SUPABASE_URL=https://tu-proyecto.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=tu-publishable-o-anon-key
+  --dart-define=SUPABASE_URL=https://<TU_PROYECTO>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<TU_SUPABASE_ANON_KEY> \
+  --dart-define=GOOGLE_WEB_CLIENT_ID=<TU_GOOGLE_WEB_CLIENT_ID>
 ```
 
-Para compilar el APK de producción en modo Release con sincronización habilitada:
-
-```bash
-flutter build apk --release \
-  --dart-define=SUPABASE_URL=https://tu-proyecto.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=tu-publishable-o-anon-key
-```
-
-El APK generado quedará en `build/app/outputs/flutter-apk/app-release.apk`.
+*(Si ejecutas `flutter run` sin `--dart-define`, la app entra en **Modo Solo Local** usando SQLite con datos semilla locales, ideal para pruebas rápidas sin backend).*
 
 ---
 
-### 3. Comandos de verificación
+## Compilación de APK y Pruebas
 
-Ejecuta el analizador estático y la suite completa de pruebas (base de datos, sincronización, repositorios, préstamos, reportes, splash y registro rápido):
+### Análisis estático y pruebas unitarias
 
 ```bash
 flutter analyze
 flutter test
 ```
 
+### Generar APK Release e instalar por USB
+
+```bash
+flutter build apk --release \
+  --dart-define=SUPABASE_URL=https://<TU_PROYECTO>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<TU_SUPABASE_ANON_KEY> \
+  --dart-define=GOOGLE_WEB_CLIENT_ID=<TU_GOOGLE_WEB_CLIENT_ID>
+
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
 ---
 
-<p align="center">
-  <sub>Desarrollado <strong>by Triwot</strong></sub>
-</p>
+## Autor
+
+Desarrollado por **Triwot** — [GitHub](https://github.com/Triwot)
